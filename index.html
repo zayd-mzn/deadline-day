@@ -11,12 +11,13 @@
 </head>
 <body>
 <link rel="icon" href="assets/favicon.png">
-<canvas id="c" width="320" height="180"></canvas>
+<canvas id="c" width="1280" height="720"></canvas>
 <script>
 (() => {
 'use strict';
 const cv = document.getElementById('c');
 const g = cv.getContext('2d');
+g.scale(4, 4);            // draw in 320x180 logical units on a 1280x720 canvas
 g.imageSmoothingEnabled = false;
 const W = 320, H = 180;
 
@@ -81,6 +82,12 @@ const IMG = {};
  'ic_insta','ic_reels','ic_chat','ic_meme','ic_shop','ic_youtube','ic_game','ic_food','ic_friend','ic_prof','ic_team','ic_mom','laptop','card_normal','card_important','card_danger','pop0','pop1','pop2','pop3','pop4','pop5','bg_morning','bg_panic','end_win','end_lose','doomscroll']
   .forEach(n => { const i = new Image(); i.src = 'assets/' + n + '.png'; IMG[n] = i; });
 const APPICON = { 'INSTA':'ic_insta','REELS':'ic_reels','GROUP CHAT':'ic_chat','MEME PAGE':'ic_meme','SHOP':'ic_shop','YOUTUBE':'ic_youtube','GAME':'ic_game','FOOD APP':'ic_food','FRIEND':'ic_friend','PROF':'ic_prof','TEAMMATE':'ic_team','MOM':'ic_mom' };
+function hi(n, x, y, w, h) { // high-res art: smooth downscale to the 4x canvas
+  const i = IMG[n]; if (!i || !i.complete || !i.naturalWidth) return false;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(i, x, y, w, h);
+  g.imageSmoothingEnabled = false; return true;
+}
 function spr(n, x, y) { const i = IMG[n]; if (i && i.complete && i.naturalWidth) { g.drawImage(i, Math.round(x), Math.round(y)); return true; } return false; }
 
 /* ---------- sound ---------- */
@@ -321,8 +328,9 @@ function drawScene() {
   { const f = focus, bob = typing ? Math.floor(clock * 14) % 2 : 0;
     const pi = IMG[f > 60 ? 'player_good' : f > 30 ? 'player_ok' : 'player_bad'];
     if (pi && pi.naturalWidth) {
-      const x = 118 - pi.naturalWidth, y = 24 + (typing ? bob : 0);
-      g.drawImage(pi, x, y);
+      const pw = pi.naturalWidth / 4, ph = pi.naturalHeight / 4;
+      const x = 118 - pw, y = 24 + (typing ? bob : 0);
+      hi(f > 60 ? 'player_good' : f > 30 ? 'player_ok' : 'player_bad', x, y, pw, ph);
       if (f <= 30) rect(x + 40, y + 26 + Math.floor(clock * 6) % 4, 2, 3, '#6ec1ff');
     } }
   // mug
@@ -430,7 +438,7 @@ function drawEnd(win) {
   // only the art panel shakes (clipped to its own area); text below stays still
   g.save(); g.beginPath(); g.rect(0, 0, W, 90); g.clip();
   if (shake > 0.1) g.translate(Math.round(rnd(-shake, shake)), Math.round(rnd(-shake, shake)));
-  g.drawImage(IMG[win ? 'end_win' : 'end_lose'], -4, -4, W + 8, 98);
+  hi(win ? 'end_win' : 'end_lose', -4, -4, W + 8, 98);
   g.restore();
   rect(0, 90, W, 1, '#ffd23f');
   text(endMsg, W / 2, 97, win ? '#7ee081' : '#ff6b6b', win ? 2 : 1, 'c');
@@ -454,7 +462,9 @@ function render() {
     g.fillStyle = '#07040f'; g.fillRect(0, 0, W, H);
     if (im && im.naturalWidth) {
       const off = Math.floor((el * el * 40) % H);
-      g.drawImage(im, 0, -off); g.drawImage(im, 0, H - off);
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(im, 0, -off, W, H); g.drawImage(im, 0, H - off, W, H);
+      g.imageSmoothingEnabled = false;
     }
     if (k > 0.85) { g.fillStyle = 'rgba(7,4,15,' + ((k - 0.85) / 0.15) + ')'; g.fillRect(0, 0, W, H); }
     rect(0, 56, W, 58, 'rgba(7,4,15,.82)'); rect(0, 56, W, 1, '#ff5a5a'); rect(0, 113, W, 1, '#ff5a5a');
