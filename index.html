@@ -380,21 +380,36 @@ function drawHUD() {
 
 function panel(y, h) { rect(30, y, 260, h, 'rgba(8,9,20,.88)'); rect(30, y, 260, 1, '#ffd23f'); rect(30, y + h - 1, 260, 1, '#ffd23f'); }
 
+function keycap(x, y, label) { rect(x, y - 1, 16, 11, '#0a0a14'); rect(x + 1, y, 14, 9, '#e8e0d0'); rect(x + 1, y + 7, 14, 2, '#b8ae98'); text(label, x + 8, y + 2, '#20233a', 1, 'c', false); }
 function drawTitle() {
-  g.fillStyle = 'rgba(6,7,16,.82)'; g.fillRect(0, 0, W, H);
-  text('DEADLINE DAY', W / 2, 20, '#ffd23f', 3, 'c');
-  text('A GAME ABOUT FOCUS', W / 2, 46, '#9fd0ff', 1, 'c');
-  text('YOUR ESSAY IS DUE AT MIDNIGHT. YOUR PHONE HAS OTHER PLANS.', W / 2, 62, '#fff', 1, 'c');
-  const L = [
-    ['HOLD ANY KEY', 'WRITE THE ESSAY'],
-    ['CLICK A PING', 'SWIPE IT AWAY (COSTS A MOMENT)'],
-    ['YELLOW PINGS', 'PROF, TEAM, MOM. REPLY OR PAY'],
-    ['PRESS D', 'PUT PHONE IN THE DRAWER'],
+  g.fillStyle = 'rgba(6,7,16,.9)'; g.fillRect(0, 0, W, H);
+  text('DEADLINE DAY', W / 2, 5, '#ffd23f', 3, 'c');
+  text("A GAME ABOUT MY REAL PROBLEM: I CAN'T STOP CHECKING MY PHONE", W / 2, 25, '#9fd0ff', 1, 'c', false);
+  rect(16, 35, W - 32, 1, '#ffd23f');
+
+  text('THE PROBLEM', 16, 41, '#ff9f9f', 1, 'l', false);
+  text('I SIT DOWN TO WRITE AN ESSAY, BUT PINGS KEEP COMING.', 16, 49, '#fff', 1, 'l', false);
+  text('EACH ONE STEALS MY FOCUS. AT ZERO FOCUS I END UP ON REELS.', 16, 56, '#fff', 1, 'l', false);
+
+  text('YOUR GOAL', 16, 68, '#7ee081', 1, 'l', false);
+  text('FINISH THE ESSAY BEFORE MIDNIGHT WITHOUT LOSING FOCUS.', 16, 76, '#fff', 1, 'l', false);
+
+  text('HOW TO PLAY', 16, 89, '#ffd23f', 1, 'l', false);
+  const rows = [
+    () => keycap(22, 0, 'KEY'), 'HOLD ANY KEY', 'TYPE TO FILL THE ESSAY BAR',
+    () => spr('ic_insta', 23, 0), 'CLICK GREY PINGS', 'SWIPE JUNK AWAY BEFORE IT DRAINS FOCUS',
+    () => spr('ic_prof', 23, 0), 'CLICK YELLOW PINGS', 'PROF, TEAM, MOM: REPLY OR LOSE FOCUS',
+    () => keycap(22, 0, 'D'), 'PRESS D', 'PHONE IN DRAWER: CLEARS PINGS (THE FIX)',
   ];
-  L.forEach((r, i) => { text(r[0], 58, 82 + i * 12, '#ffd23f', 1, 'l'); text(r[1], 128, 82 + i * 12, '#ddd', 1, 'l'); });
-  text('PINGS STACK UP AND DRAIN FOCUS. FOCUS AT ZERO = GAME OVER.', W / 2, 136, '#ff9f9f', 1, 'c');
-  if (Math.floor(clock * 2) % 2 === 0) text('PRESS ENTER OR CLICK TO START', W / 2, 152, '#7ee081', 1, 'c');
-  text('M: MUTE', 4, 172, '#667', 1, 'l', false);
+  for (let i = 0; i < 4; i++) {
+    const y = 99 + i * 14;
+    g.save(); g.translate(0, y); rows[i * 3](); g.restore();
+    text(rows[i * 3 + 1], 44, y + 3, '#ffd23f', 1, 'l', false);
+    text(rows[i * 3 + 2], 124, y + 3, '#ddd', 1, 'l', false);
+  }
+  rect(16, 156, W - 32, 1, '#2a2c44');
+  if (Math.floor(clock * 2) % 2 === 0) text('PRESS ENTER OR CLICK TO START', W / 2, 163, '#7ee081', 1, 'c');
+  text('M: MUTE', 4, 173, '#667', 1, 'l', false);
 }
 
 function drawEnd(win) {
