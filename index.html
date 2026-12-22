@@ -126,6 +126,7 @@ const DND_LEN = 4, DND_CD = 14;
 /* ---------- state ---------- */
 let state = 'title', clock = 0, lockUntil = 0;
 let t, prog, focus, flowT, cards, floaters, spawnT, impT, dndUntil, dndReadyAt;
+let baitUntil = 0, hinted = false;
 let popups, popT, shake, frozenUntil, typeUntil, keysHeld = 0, mouse = { x: 0, y: 0 };
 let stats, endMsg, tickT = 0;
 const stars = Array.from({ length: 14 }, () => ({ x: 22 + Math.floor(Math.random() * 40), y: 16 + Math.floor(Math.random() * 30), p: Math.random() * 6 }));
@@ -133,8 +134,8 @@ const stars = Array.from({ length: 14 }, () => ({ x: 22 + Math.floor(Math.random
 function reset() {
   popups = []; popT = 3; t = 0; prog = 0; focus = 100; flowT = 0; cards = []; floaters = [];
   spawnT = 2.5; impT = 7; dndUntil = 0; dndReadyAt = 0; shake = 0;
-  frozenUntil = 0; typeUntil = 0;
-  stats = { dismissed: 0, replied: 0, missed: 0, dnd: 0, bestFlow: 1 };
+  frozenUntil = 0; typeUntil = 0; baitUntil = 0;
+  stats = { bait: 0, resisted: 0, dismissed: 0, replied: 0, missed: 0, dnd: 0, bestFlow: 1 };
 }
 reset();
 
@@ -157,7 +158,8 @@ function spawn(imp) {
     for (const c of cards) { const ox = Math.max(0, CW - Math.abs(c.x - x)), oy = Math.max(0, CH - Math.abs(c.y - y)); sc += ox * oy; }
     if (sc < bestScore) { bestScore = sc; best = { x, y }; }
   }
-  cards.push({ ...d, imp, x: best.x, y: best.y, age: 0, life: 5.5 });
+  cards.push({ ...d, imp, x: best.x, y: best.y, age: 0, life: imp ? 5.5 : 7 });
+  if (!imp && !hinted) { hinted = true; float(W / 2, 44, "DON'T OPEN GREY PINGS!", '#ffd23f'); }
   snd(imp ? 1320 : 880, .07, 'square', .04); snd(imp ? 1760 : 1175, .07, 'square', .04, 0, .08);
   return d;
 }
@@ -205,14 +207,18 @@ cv.addEventListener('pointerdown', e => {
     const oy = (1 - Math.min(1, c.age * 6)) * -10;
     if (p.x >= c.x && p.x <= c.x + CW && p.y >= c.y + oy && p.y <= c.y + oy + CH) {
       cards.splice(i, 1);
-      frozenUntil = clock + (c.imp ? 0.25 : 0.4);
       if (c.imp) {
+        frozenUntil = clock + 0.25;
         prog = Math.min(100, prog + c.prog); focus = Math.min(100, focus + c.foc);
-        stats.replied++; float(c.x + CW / 2, c.y, '+' + c.prog + '% REPLIED', '#7ee081');
+        stats.replied++; float(c.x + CW / 2, c.y, 'REPLIED +' + c.prog + '%', '#7ee081');
         snd(784, .08, 'square', .05); snd(1047, .1, 'square', .05, 0, .07);
       } else {
-        stats.dismissed++; float(c.x + CW / 2, c.y, 'SWIPED', '#ddd');
-        snd(500, .06, 'square', .04, 250);
+        // took the bait: doomscroll
+        stats.bait++; t += 4; focus -= 12; shake = 3;
+        frozenUntil = clock + 1.8; baitUntil = clock + 1.8;
+        cards = cards.filter(k => k.imp); popups = [];
+        float(W / 2, 52, 'TOOK THE BAIT! -6 MIN', '#ff5a5a');
+        snd(220, .25, 'sawtooth', .05, -120); snd(180, .3, 'sawtooth', .05, -100, .2);
       }
       return;
     }
@@ -235,7 +241,7 @@ function update(dt) {
   const imps = cards.length - junk;
 
   // flow
-  if (typing && junk === 0) flowT = Math.min(6, flowT + dt); else flowT = Math.max(0, flowT - dt * 2);
+  if (typing && junk <= 1) flowT = Math.min(6, flowT + dt); else flowT = Math.max(0, flowT - dt * 2);
   const mult = 1 + (flowT / 6) * 0.8;
   stats.bestFlow = Math.max(stats.bestFlow, mult);
 
@@ -247,7 +253,7 @@ function update(dt) {
 
   // focus
   const stackMul = junk >= 5 ? 1.5 : 1;
-  focus -= junk * 1.6 * stackMul * dt;
+  focus -= junk * 0.9 * stackMul * dt;
   if (typing && junk === 0 && imps === 0) focus = Math.min(100, focus + 4 * dt);
 
   // spawn
@@ -264,7 +270,7 @@ function update(dt) {
   }
 
   // popups: clutter that piles up when junk is ignored
-  if (!dnd && junk >= 5) { popT -= dt; if (popT <= 0) { popT = rnd(3, 5); if (popups.length < 3) { popups.push({ i: Math.floor(rnd(0, 6)), x: rnd(8, W - 72), y: rnd(26, 84), age: 0 }); snd(200, .1, 'sawtooth', .04, 80); } } }
+  if (!dnd && junk >= 4) { popT -= dt; if (popT <= 0) { popT = rnd(3, 5); if (popups.length < 3) { popups.push({ i: Math.floor(rnd(0, 6)), x: rnd(8, W - 72), y: rnd(26, 84), age: 0 }); snd(200, .1, 'sawtooth', .04, 80); } } }
   focus -= popups.length * 1.0 * dt;
   for (const q of popups) q.age += dt;
   // cards
@@ -273,6 +279,9 @@ function update(dt) {
     if (c.imp && c.age > c.life) {
       cards.splice(i, 1); stats.missed++; hurt(14);
       float(c.x + CW / 2, c.y, 'MISSED IT!', '#ff5a5a');
+    } else if (!c.imp && c.age > c.life) {
+      cards.splice(i, 1); stats.resisted++; focus = Math.min(100, focus + 1.5);
+      float(c.x + CW / 2, c.y, 'RESISTED', '#7ee081');
     }
   }
   for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.life -= dt; f.y -= 14 * dt; if (f.life <= 0) floaters.splice(i, 1); }
@@ -392,14 +401,14 @@ function drawTitle() {
   text('EACH ONE STEALS MY FOCUS. AT ZERO FOCUS I END UP ON REELS.', 16, 56, '#fff', 1, 'l', false);
 
   text('YOUR GOAL', 16, 68, '#7ee081', 1, 'l', false);
-  text('FINISH THE ESSAY BEFORE MIDNIGHT WITHOUT LOSING FOCUS.', 16, 76, '#fff', 1, 'l', false);
+  text('FINISH THE ESSAY BEFORE MIDNIGHT. DO NOT TAKE THE BAIT.', 16, 76, '#fff', 1, 'l', false);
 
   text('HOW TO PLAY', 16, 89, '#ffd23f', 1, 'l', false);
   const rows = [
     () => keycap(22, 0, 'KEY'), 'HOLD ANY KEY', 'TYPE TO FILL THE ESSAY BAR',
-    () => spr('ic_insta', 23, 0), 'CLICK GREY PINGS', 'SWIPE JUNK AWAY BEFORE IT DRAINS FOCUS',
-    () => spr('ic_prof', 23, 0), 'CLICK YELLOW PINGS', 'PROF, TEAM, MOM: REPLY OR LOSE FOCUS',
-    () => keycap(22, 0, 'D'), 'PRESS D', 'PHONE IN DRAWER: CLEARS PINGS (THE FIX)',
+    () => spr('ic_insta', 23, 0), 'IGNORE GREY PINGS', 'OPENING ONE = DOOMSCROLL: LOSE TIME AND FOCUS',
+    () => spr('ic_prof', 23, 0), 'REPLY TO YELLOW', 'PROF, TEAM, MOM: CLICK FAST OR LOSE FOCUS',
+    () => keycap(22, 0, 'D'), 'PRESS D', 'PHONE IN DRAWER: CLEARS ALL PINGS (THE FIX)',
   ];
   for (let i = 0; i < 4; i++) {
     const y = 99 + i * 14;
@@ -417,11 +426,11 @@ function drawEnd(win) {
   if (!spr(win ? 'end_win' : 'end_lose', 0, 0)) rect(0, 0, W, 90, win ? '#1c4a2a' : '#4a1c1c');
   rect(0, 90, W, 1, '#ffd23f');
   text(endMsg, W / 2, 97, win ? '#7ee081' : '#ff6b6b', win ? 2 : 1, 'c');
-  const A = [['PINGS SWIPED', stats.dismissed], ['IMPORTANT REPLIED', stats.replied], ['IMPORTANT MISSED', stats.missed]];
-  const B = [['DRAWER USED', stats.dnd], ['BEST FLOW', 'X' + stats.bestFlow.toFixed(1)], ['ESSAY', Math.floor(prog) + '%']];
+  const A = [['RESISTED', stats.resisted], ['TOOK THE BAIT', stats.bait], ['IMPORTANT REPLIED', stats.replied]];
+  const B = [['IMPORTANT MISSED', stats.missed], ['DRAWER USED', stats.dnd], ['ESSAY', Math.floor(prog) + '%']];
   A.forEach((r, i) => { text(r[0], 22, 116 + i * 10, '#bbb', 1, 'l', false); text(r[1], 148, 116 + i * 10, '#fff', 1, 'r', false); });
   B.forEach((r, i) => { text(r[0], 172, 116 + i * 10, '#bbb', 1, 'l', false); text(r[1], 298, 116 + i * 10, '#fff', 1, 'r', false); });
-  text(win ? 'REAL FIX: PHONE IN THE DRAWER BEFORE YOU START.' : 'TIP: PUT THE PHONE IN THE DRAWER EARLY.', W / 2, 150, '#ffd23f', 1, 'c', false);
+  text(win ? 'REAL FIX: PHONE IN THE DRAWER BEFORE YOU START.' : stats.bait > 1 ? 'YOU TOOK THE BAIT. NEXT TIME: IGNORE IT.' : 'TIP: PUT THE PHONE IN THE DRAWER EARLY.', W / 2, 150, '#ffd23f', 1, 'c', false);
   if (Math.floor(clock * 2) % 2 === 0 && clock >= lockUntil) text('PRESS ENTER OR CLICK TO PLAY AGAIN', W / 2, 164, '#7ee081', 1, 'c', false);
 }
 
@@ -431,6 +440,15 @@ function render() {
   if (state === 'win' || state === 'lose') { drawEnd(state === 'win'); g.restore(); return; }
   drawScene(); drawCards(); drawHUD();
   g.restore();
+  if (clock < baitUntil) {
+    const k = (baitUntil - clock) / 1.8;
+    g.fillStyle = 'rgba(8,4,24,' + Math.min(0.88, k * 3) + ')'; g.fillRect(0, 0, W, H);
+    const ic = IMG.ic_reels, off = Math.floor(clock * 12) % 2;
+    if (ic && ic.naturalWidth) g.drawImage(ic, W / 2 - 24, 52 + off * 2, 48, 48);
+    text('SCROLLING REELS...', W / 2, 110, '#fff', 2, 'c');
+    text('JUST FIVE MORE MINUTES', W / 2, 130, '#9fd0ff', 1, 'c');
+    text('-6 MIN   -12 FOCUS', W / 2, 142, '#ff9f9f', 1, 'c');
+  }
   if (state === 'title') drawTitle();
   else if (state === 'win') drawEnd(true);
   else if (state === 'lose') drawEnd(false);
@@ -448,7 +466,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // test hooks
-window.__game = { get state() { return state; }, start, get prog() { return prog; }, get focus() { return focus; } };
+window.__game = { get state() { return state; }, start, get prog() { return prog; }, get focus() { return focus; }, get cards() { return cards; }, get stats() { return stats; }, get t() { return t; } };
 })();
 </script>
 </body>
