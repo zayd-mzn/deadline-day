@@ -308,10 +308,6 @@ function drawScene() {
   // drawer
   spr('drawer', 240, 148);
   text(dnd ? 'PHONE INSIDE' : 'DRAWER', 276, 152, dnd ? '#7ee081' : '#9a7a5a', 1, 'c', false);
-  // character (bobs while typing)
-  const f = focus;
-  const bob = typing ? Math.floor(clock * 14) % 2 : 0;
-  { const pi = IMG[f > 60 ? 'player_good' : f > 30 ? 'player_ok' : 'player_bad']; if (pi && pi.naturalWidth) g.drawImage(pi, 4, 52 + bob); }
   // laptop sprite; essay lines are drawn inside its screen
   spr('laptop', 100, 58);
   const lens = [48, 36, 50];
@@ -321,6 +317,14 @@ function drawScene() {
     if (len > 0) rect(115, 70 + i * 5, len, 2, '#3a3a52');
     if (fill > 0 && fill < 1 && Math.floor(clock * 3) % 2 === 0) rect(115 + len + 1, 69 + i * 5, 2, 4, '#3a5bd9');
   }
+  // character: in front of the desk, hands on the keyboard
+  { const f = focus, bob = typing ? Math.floor(clock * 14) % 2 : 0;
+    const pi = IMG[f > 60 ? 'player_good' : f > 30 ? 'player_ok' : 'player_bad'];
+    if (pi && pi.naturalWidth) {
+      const x = 118 - pi.naturalWidth, y = 24 + (typing ? bob : 0);
+      g.drawImage(pi, x, y);
+      if (f <= 30) rect(x + 40, y + 26 + Math.floor(clock * 6) % 4, 2, 3, '#6ec1ff');
+    } }
   // mug
   spr('mug', 200, 108);
   if (Math.floor(clock * 2) % 2) rect(203, 103, 1, 4, 'rgba(255,255,255,.35)'); else rect(205, 102, 1, 4, 'rgba(255,255,255,.35)');
