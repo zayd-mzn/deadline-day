@@ -427,7 +427,11 @@ function drawTitle() {
 
 function drawEnd(win) {
   g.fillStyle = '#07080f'; g.fillRect(0, 0, W, H);
-  if (!spr(win ? 'end_win' : 'end_lose', 0, 0)) rect(0, 0, W, 90, win ? '#1c4a2a' : '#4a1c1c');
+  // only the art panel shakes (clipped to its own area); text below stays still
+  g.save(); g.beginPath(); g.rect(0, 0, W, 90); g.clip();
+  if (shake > 0.1) g.translate(Math.round(rnd(-shake, shake)), Math.round(rnd(-shake, shake)));
+  g.drawImage(IMG[win ? 'end_win' : 'end_lose'], -4, -4, W + 8, 98);
+  g.restore();
   rect(0, 90, W, 1, '#ffd23f');
   text(endMsg, W / 2, 97, win ? '#7ee081' : '#ff6b6b', win ? 2 : 1, 'c');
   const A = [['RESISTED', stats.resisted], ['TOOK THE BAIT', stats.bait], ['IMPORTANT REPLIED', stats.replied]];
@@ -440,7 +444,7 @@ function drawEnd(win) {
 
 function render() {
   g.save();
-  if (shake > 0.1) g.translate(Math.round(rnd(-shake, shake)), Math.round(rnd(-shake, shake)));
+  if (shake > 0.1 && state === 'play') g.translate(Math.round(rnd(-shake, shake)), Math.round(rnd(-shake, shake)));
   if (state === 'win' || state === 'lose') { drawEnd(state === 'win'); g.restore(); return; }
   drawScene(); drawCards(); drawHUD();
   g.restore();
