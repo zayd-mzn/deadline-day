@@ -78,7 +78,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const IMG = {};
 { const b = new Image(); b.src = 'assets/bg.png'; IMG.bg = b; }
 ['drawer','lamp','mug','phone_on','phone_off','player_good','player_ok','player_bad','window',
- 'ic_insta','ic_reels','ic_chat','ic_meme','ic_shop','ic_youtube','ic_game','ic_food','ic_friend','ic_prof','ic_team','ic_mom','laptop','card_normal','card_important','card_danger','pop0','pop1','pop2','pop3','pop4','pop5','bg_morning','bg_panic','end_win','end_lose']
+ 'ic_insta','ic_reels','ic_chat','ic_meme','ic_shop','ic_youtube','ic_game','ic_food','ic_friend','ic_prof','ic_team','ic_mom','laptop','card_normal','card_important','card_danger','pop0','pop1','pop2','pop3','pop4','pop5','bg_morning','bg_panic','end_win','end_lose','doomscroll']
   .forEach(n => { const i = new Image(); i.src = 'assets/' + n + '.png'; IMG[n] = i; });
 const APPICON = { 'INSTA':'ic_insta','REELS':'ic_reels','GROUP CHAT':'ic_chat','MEME PAGE':'ic_meme','SHOP':'ic_shop','YOUTUBE':'ic_youtube','GAME':'ic_game','FOOD APP':'ic_food','FRIEND':'ic_friend','PROF':'ic_prof','TEAMMATE':'ic_team','MOM':'ic_mom' };
 function spr(n, x, y) { const i = IMG[n]; if (i && i.complete && i.naturalWidth) { g.drawImage(i, Math.round(x), Math.round(y)); return true; } return false; }
@@ -441,13 +441,18 @@ function render() {
   drawScene(); drawCards(); drawHUD();
   g.restore();
   if (clock < baitUntil) {
-    const k = (baitUntil - clock) / 1.8;
-    g.fillStyle = 'rgba(8,4,24,' + Math.min(0.88, k * 3) + ')'; g.fillRect(0, 0, W, H);
-    const ic = IMG.ic_reels, off = Math.floor(clock * 12) % 2;
-    if (ic && ic.naturalWidth) g.drawImage(ic, W / 2 - 24, 52 + off * 2, 48, 48);
-    text('SCROLLING REELS...', W / 2, 110, '#fff', 2, 'c');
-    text('JUST FIVE MORE MINUTES', W / 2, 130, '#9fd0ff', 1, 'c');
-    text('-6 MIN   -12 FOCUS', W / 2, 142, '#ff9f9f', 1, 'c');
+    const k = (baitUntil - clock) / 1.8, el = 1.8 - (baitUntil - clock);
+    const im = IMG.doomscroll;
+    g.fillStyle = '#07040f'; g.fillRect(0, 0, W, H);
+    if (im && im.naturalWidth) {
+      const off = Math.floor((el * el * 40) % H);
+      g.drawImage(im, 0, -off); g.drawImage(im, 0, H - off);
+    }
+    if (k > 0.85) { g.fillStyle = 'rgba(7,4,15,' + ((k - 0.85) / 0.15) + ')'; g.fillRect(0, 0, W, H); }
+    rect(0, 56, W, 58, 'rgba(7,4,15,.82)'); rect(0, 56, W, 1, '#ff5a5a'); rect(0, 113, W, 1, '#ff5a5a');
+    text('SCROLLING REELS...', W / 2, 64, '#fff', 2, 'c');
+    text('JUST FIVE MORE MINUTES', W / 2, 84, '#9fd0ff', 1, 'c');
+    text('-6 MIN   -12 FOCUS', W / 2, 98, '#ff9f9f', 1, 'c');
   }
   if (state === 'title') drawTitle();
   else if (state === 'win') drawEnd(true);
