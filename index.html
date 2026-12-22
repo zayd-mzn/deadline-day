@@ -78,7 +78,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const IMG = {};
 { const b = new Image(); b.src = 'assets/bg.png'; IMG.bg = b; }
 ['drawer','lamp','mug','phone_on','phone_off','player_good','player_ok','player_bad','window',
- 'ic_insta','ic_reels','ic_chat','ic_meme','ic_shop','ic_youtube','ic_game','ic_food','ic_friend','ic_prof','ic_team','ic_mom']
+ 'ic_insta','ic_reels','ic_chat','ic_meme','ic_shop','ic_youtube','ic_game','ic_food','ic_friend','ic_prof','ic_team','ic_mom','laptop','card_normal','card_important','card_danger','pop0','pop1','pop2','pop3','pop4','pop5','bg_morning','bg_panic','end_win','end_lose']
   .forEach(n => { const i = new Image(); i.src = 'assets/' + n + '.png'; IMG[n] = i; });
 const APPICON = { 'INSTA':'ic_insta','REELS':'ic_reels','GROUP CHAT':'ic_chat','MEME PAGE':'ic_meme','SHOP':'ic_shop','YOUTUBE':'ic_youtube','GAME':'ic_game','FOOD APP':'ic_food','FRIEND':'ic_friend','PROF':'ic_prof','TEAMMATE':'ic_team','MOM':'ic_mom' };
 function spr(n, x, y) { const i = IMG[n]; if (i && i.complete && i.naturalWidth) { g.drawImage(i, Math.round(x), Math.round(y)); return true; } return false; }
@@ -119,19 +119,19 @@ const IMP = [
   { a: 'TEAMMATE', m: 'SEND YOUR PART NOW', c: '#1d70e0', prog: 3, foc: 4 },
   { a: 'MOM', m: 'HAVE U EATEN?', c: '#c9184a', prog: 1, foc: 10 },
 ];
-const CW = 108, CH = 18;
+const CW = 140, CH = 18;
 const DUR = 85;           // real seconds for 10:00 PM -> 12:00 AM
 const DND_LEN = 4, DND_CD = 14;
 
 /* ---------- state ---------- */
 let state = 'title', clock = 0, lockUntil = 0;
 let t, prog, focus, flowT, cards, floaters, spawnT, impT, dndUntil, dndReadyAt;
-let shake, frozenUntil, typeUntil, keysHeld = 0, mouse = { x: 0, y: 0 };
+let popups, popT, shake, frozenUntil, typeUntil, keysHeld = 0, mouse = { x: 0, y: 0 };
 let stats, endMsg, tickT = 0;
 const stars = Array.from({ length: 14 }, () => ({ x: 22 + Math.floor(Math.random() * 40), y: 16 + Math.floor(Math.random() * 30), p: Math.random() * 6 }));
 
 function reset() {
-  t = 0; prog = 0; focus = 100; flowT = 0; cards = []; floaters = [];
+  popups = []; popT = 3; t = 0; prog = 0; focus = 100; flowT = 0; cards = []; floaters = [];
   spawnT = 2.5; impT = 7; dndUntil = 0; dndReadyAt = 0; shake = 0;
   frozenUntil = 0; typeUntil = 0;
   stats = { dismissed: 0, replied: 0, missed: 0, dnd: 0, bestFlow: 1 };
@@ -167,7 +167,7 @@ function useDnd() {
   if (clock < dndReadyAt) { snd(150, .08, 'square', .03); return; }
   dndUntil = clock + DND_LEN; dndReadyAt = clock + DND_CD; stats.dnd++;
   const n = cards.filter(c => !c.imp).length;
-  cards = cards.filter(c => c.imp);
+  cards = cards.filter(c => c.imp); popups = [];
   float(W / 2, 60, 'PHONE IN DRAWER', '#7ee081');
   focus = Math.min(100, focus + 8 + n);
   snd(300, .12, 'triangle', .06, 200); snd(200, .15, 'triangle', .06, -80, .12);
@@ -217,6 +217,12 @@ cv.addEventListener('pointerdown', e => {
       return;
     }
   }
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const q = popups[i];
+    if (p.x >= q.x && p.x <= q.x + 64 && p.y >= q.y && p.y <= q.y + 40) {
+      popups.splice(i, 1); stats.dismissed++; float(q.x + 32, q.y, 'CLOSED', '#ddd'); snd(420, .06, 'square', .04, 200); return;
+    }
+  }
   if (p.x >= 240 && p.x <= 310 && p.y >= 116 && p.y <= 176) useDnd();
 });
 
@@ -257,6 +263,10 @@ function update(dt) {
     if (impT <= 0) { impT = rnd(9, 13); spawn(true); }
   }
 
+  // popups: clutter that piles up when junk is ignored
+  if (!dnd && junk >= 5) { popT -= dt; if (popT <= 0) { popT = rnd(3, 5); if (popups.length < 3) { popups.push({ i: Math.floor(rnd(0, 6)), x: rnd(8, W - 72), y: rnd(26, 84), age: 0 }); snd(200, .1, 'sawtooth', .04, 80); } } }
+  focus -= popups.length * 1.0 * dt;
+  for (const q of popups) q.age += dt;
   // cards
   for (let i = cards.length - 1; i >= 0; i--) {
     const c = cards[i]; c.age += dt;
@@ -283,50 +293,32 @@ function clockStr() {
 function drawScene() {
   const typing = (keysHeld > 0 || clock < typeUntil) && clock >= frozenUntil;
   const dnd = clock < dndUntil;
-  if (!spr('bg', 0, 0)) { rect(0, 0, W, 118, '#1c2040'); rect(0, 118, W, 62, '#5a3b2a'); }
+  const bgk = 'bg';
+  if (!spr(bgk, 0, 0)) { rect(0, 0, W, 118, '#1c2040'); rect(0, 118, W, 62, '#5a3b2a'); }
   g.save(); g.translate(0, 3);
   // drawer
-  rect(240, 148, 72, 26, '#4a2f20'); rect(240, 148, 72, 1, '#7a5238');
   spr('drawer', 240, 148);
   text(dnd ? 'PHONE INSIDE' : 'DRAWER', 276, 152, dnd ? '#7ee081' : '#9a7a5a', 1, 'c', false);
-  // lamp
-  rect(236, 70, 3, 46, '#555'); rect(228, 64, 20, 8, '#e8b84a'); rect(226, 72, 24, 1, '#ffe27a');
-  spr('lamp', 224, 64);
-  rect(224, 73, 28, 44, 'rgba(255,225,120,0.06)');
-  // character
+  // character (bobs while typing)
   const f = focus;
-  rect(44, 100, 36, 18, '#e0533d'); rect(44, 100, 36, 2, '#f06a55');
-  rect(54, 86, 14, 14, '#f2c29b'); rect(54, 84, 14, 5, '#2a1a14'); rect(52, 86, 2, 6, '#2a1a14');
-  rect(58, 92, 2, 2, '#1a1010'); rect(63, 92, 2, 2, '#1a1010');
-  if (f > 60) { rect(58, 97, 1, 1, '#7a2e2e'); rect(63, 97, 1, 1, '#7a2e2e'); rect(59, 98, 4, 1, '#7a2e2e'); }
-  else if (f > 30) rect(59, 97, 4, 1, '#7a2e2e');
-  else { rect(59, 97, 4, 1, '#7a2e2e'); rect(58, 98, 1, 1, '#7a2e2e'); rect(63, 98, 1, 1, '#7a2e2e'); rect(70, 88 + Math.floor(clock * 6) % 4, 2, 3, '#6ec1ff'); rect(56, 90, 4, 1, '#2a1a14'); rect(62, 90, 4, 1, '#2a1a14'); }
-  spr(f > 60 ? 'player_good' : f > 30 ? 'player_ok' : 'player_bad', 44, 84);
-  const w = typing ? Math.floor(clock * 14) % 2 : 0;
-  rect(78, 106 + w, 28, 5, '#c9442f'); rect(104, 109 + w, 5, 5, '#f2c29b');
-  rect(76, 112 - w, 28, 5, '#c9442f'); rect(102, 114 - w, 5, 4, '#f2c29b');
-  // laptop
-  rect(96, 114, 128, 5, '#8c8c9a'); rect(100, 113, 120, 1, '#aaaabb');
-  rect(104, 50, 112, 64, '#2a2a34'); rect(108, 54, 104, 56, '#f0f0f8');
-  rect(108, 54, 104, 5, '#3a5bd9'); text('ESSAY.DOC', 111, 55, '#fff', 1, 'l', false);
-  const lens = [88, 72, 94];
-  for (let i = 0; i < 9; i++) {
-    const fill = clamp(prog / 100 * 9 - i, 0, 1);
+  const bob = typing ? Math.floor(clock * 14) % 2 : 0;
+  { const pi = IMG[f > 60 ? 'player_good' : f > 30 ? 'player_ok' : 'player_bad']; if (pi && pi.naturalWidth) g.drawImage(pi, 96 - pi.naturalWidth, 119 - pi.naturalHeight + bob); }
+  // laptop sprite; essay lines are drawn inside its screen
+  spr('laptop', 100, 58);
+  const lens = [48, 36, 50];
+  for (let i = 0; i < 7; i++) {
+    const fill = clamp(prog / 100 * 7 - i, 0, 1);
     const len = lens[i % 3] * fill;
-    if (len > 0) rect(112, 63 + i * 5, len, 2, '#3a3a52');
-    if (fill > 0 && fill < 1 && Math.floor(clock * 3) % 2 === 0) rect(112 + len + 1, 62 + i * 5, 2, 4, '#3a5bd9');
-    rect(112 + len, 64 + i * 5, (lens[i % 3] - len), 0, '#000');
+    if (len > 0) rect(115, 70 + i * 5, len, 2, '#3a3a52');
+    if (fill > 0 && fill < 1 && Math.floor(clock * 3) % 2 === 0) rect(115 + len + 1, 69 + i * 5, 2, 4, '#3a5bd9');
   }
   // mug
   spr('mug', 200, 108);
-  rect(200, 108, 9, 9, '#e8e0d0'); rect(209, 110, 3, 4, '#e8e0d0'); rect(201, 109, 7, 2, '#5a3220');
   if (Math.floor(clock * 2) % 2) rect(203, 103, 1, 4, 'rgba(255,255,255,.35)'); else rect(205, 102, 1, 4, 'rgba(255,255,255,.35)');
   // phone on desk
   if (!dnd) {
     const buzz = cards.some(c => !c.imp) ? (Math.floor(clock * 14) % 2 ? 1 : -1) : 0;
-    const lit = cards.length > 0;
-    rect(252 + buzz, 124, 20, 11, '#14141c'); rect(253 + buzz, 125, 18, 9, lit ? '#9fd0ff' : '#2a2a3a');
-    spr(lit ? 'phone_on' : 'phone_off', 252 + buzz, 124);
+    spr(cards.length > 0 ? 'phone_on' : 'phone_off', 252 + buzz, 124);
   }
   // DND hint
   const cd = Math.max(0, dndReadyAt - clock);
@@ -336,25 +328,37 @@ function drawScene() {
     rect(246, 170, 60, 2, '#3e271b'); rect(246, 170, 60 * k, 2, '#7ee081');
   }
   g.restore();
+  if (state === 'play' && focus < 40) { g.fillStyle = 'rgba(200,20,20,' + (0.10 + 0.08 * Math.sin(clock * 6)) * (1 - focus / 40 + 0.3) + ')'; g.fillRect(0, 0, W, H); }
 }
 
+function frame9(n, x, y, w) { // stretch the middle of a 108x18 frame to width w
+  const i = IMG[n]; if (!i || !i.complete || !i.naturalWidth) return false;
+  g.drawImage(i, 0, 0, 30, 18, x, y, 30, 18);
+  g.drawImage(i, 40, 0, 20, 18, x + 30, y, w - 48, 18);
+  g.drawImage(i, 90, 0, 18, 18, x + w - 18, y, 18, 18);
+  return true;
+}
 function drawCards() {
+  for (const q of popups) {
+    const k = Math.min(1, q.age * 5), y = Math.round(q.y - (1 - k) * 8);
+    rect(q.x + 3, y + 3, 64, 40, 'rgba(0,0,0,.35)');
+    if (!spr('pop' + q.i, q.x, y)) rect(q.x, y, 64, 40, '#ddd');
+  }
   for (const c of cards) {
     const oy = (1 - Math.min(1, c.age * 6)) * -10;
     const x = Math.round(c.x), y = Math.round(c.y + oy);
-    const shakeX = c.imp && c.age > c.life - 1.5 ? (Math.floor(clock * 20) % 2 ? 1 : -1) : 0;
-    rect(x + 2, y + 2, CW, CH, 'rgba(0,0,0,.4)');
-    rect(x + shakeX, y, CW, CH, c.imp ? '#ffd23f' : '#20233a');
-    rect(x + shakeX + 1, y + 1, CW - 2, CH - 2, c.imp ? '#fff8dc' : '#f2efe8');
-    if (!spr(APPICON[c.a], x + shakeX + 3, y + 3)) { rect(x + shakeX + 3, y + 3, 12, 12, c.c); text(c.a[0], x + shakeX + 9, y + 5, '#fff', 1, 'c', false); }
-    text(c.a, x + shakeX + 18, y + 3, '#20233a', 1, 'l', false);
-    text(c.m, x + shakeX + 18, y + 10, c.imp ? '#8a5a00' : '#6b6b7a', 1, 'l', false);
+    const urgent = c.imp && c.age > c.life - 1.5;
+    const sx = urgent ? (Math.floor(clock * 20) % 2 ? 1 : -1) : 0;
+    rect(x + 2, y + 2, CW, CH, 'rgba(0,0,0,.35)');
+    const fr = c.imp ? (urgent ? 'card_danger' : 'card_important') : 'card_normal';
+    if (!frame9(fr, x + sx, y, CW)) { rect(x + sx, y, CW, CH, c.imp ? '#ffd23f' : '#20233a'); rect(x + sx + 1, y + 1, CW - 2, CH - 2, c.imp ? '#fff8dc' : '#f2efe8'); }
+    rect(x + sx + 4, y + 2, 25, 14, c.imp ? '#fff8dc' : '#f2efe8');
+    if (!spr(APPICON[c.a], x + sx + 9, y + 3)) { rect(x + sx + 8, y + 3, 12, 12, c.c); text(c.a[0], x + sx + 14, y + 5, '#fff', 1, 'c', false); }
+    text(c.a, x + sx + 32, y + 3, '#20233a', 1, 'l', false);
+    text(c.m, x + sx + 32, y + 9, c.imp ? '#8a5a00' : '#6b6b7a', 1, 'l', false);
     if (c.imp) {
-      const k = 1 - c.age / c.life;
-      rect(x + 1, y + CH - 2, (CW - 2) * clamp(k, 0, 1), 1, k < 0.3 ? '#e63946' : '#2b9348');
-      text('!', x + CW - 6, y + 3, '#e63946', 1, 'l', false);
-    } else {
-      text('x', x + CW - 7, y + 3, '#999', 1, 'l', false);
+      const k = clamp(1 - c.age / c.life, 0, 1);
+      rect(x + sx + 32, y + 14, 1 + Math.floor((CW - 60) * k), 1, k < 0.3 ? '#e63946' : '#2b9348');
     }
   }
 }
@@ -394,22 +398,22 @@ function drawTitle() {
 }
 
 function drawEnd(win) {
-  g.fillStyle = 'rgba(6,7,16,.7)'; g.fillRect(0, 0, W, H);
-  panel(34, 112);
-  text(endMsg, W / 2, 44, win ? '#7ee081' : '#ff6b6b', win ? 2 : 1, 'c');
-  const y0 = win ? 66 : 58;
-  const rows = [
-    ['PINGS SWIPED', stats.dismissed], ['IMPORTANT REPLIED', stats.replied], ['IMPORTANT MISSED', stats.missed],
-    ['DRAWER USED', stats.dnd], ['BEST FLOW', 'X' + stats.bestFlow.toFixed(1)], ['ESSAY', Math.floor(prog) + '%'],
-  ];
-  rows.forEach((r, i) => { text(r[0], 80, y0 + i * 9, '#bbb', 1, 'l', false); text(r[1], 240, y0 + i * 9, '#fff', 1, 'r', false); });
-  text(win ? 'REAL FIX: PHONE IN THE DRAWER BEFORE YOU START.' : 'TIP: PUT THE PHONE IN THE DRAWER EARLY.', W / 2, 126, '#ffd23f', 1, 'c', false);
-  if (Math.floor(clock * 2) % 2 === 0 && clock >= lockUntil) text('PRESS ENTER OR CLICK TO PLAY AGAIN', W / 2, 136, '#7ee081', 1, 'c', false);
+  g.fillStyle = '#07080f'; g.fillRect(0, 0, W, H);
+  if (!spr(win ? 'end_win' : 'end_lose', 0, 0)) rect(0, 0, W, 90, win ? '#1c4a2a' : '#4a1c1c');
+  rect(0, 90, W, 1, '#ffd23f');
+  text(endMsg, W / 2, 97, win ? '#7ee081' : '#ff6b6b', win ? 2 : 1, 'c');
+  const A = [['PINGS SWIPED', stats.dismissed], ['IMPORTANT REPLIED', stats.replied], ['IMPORTANT MISSED', stats.missed]];
+  const B = [['DRAWER USED', stats.dnd], ['BEST FLOW', 'X' + stats.bestFlow.toFixed(1)], ['ESSAY', Math.floor(prog) + '%']];
+  A.forEach((r, i) => { text(r[0], 22, 116 + i * 10, '#bbb', 1, 'l', false); text(r[1], 148, 116 + i * 10, '#fff', 1, 'r', false); });
+  B.forEach((r, i) => { text(r[0], 172, 116 + i * 10, '#bbb', 1, 'l', false); text(r[1], 298, 116 + i * 10, '#fff', 1, 'r', false); });
+  text(win ? 'REAL FIX: PHONE IN THE DRAWER BEFORE YOU START.' : 'TIP: PUT THE PHONE IN THE DRAWER EARLY.', W / 2, 150, '#ffd23f', 1, 'c', false);
+  if (Math.floor(clock * 2) % 2 === 0 && clock >= lockUntil) text('PRESS ENTER OR CLICK TO PLAY AGAIN', W / 2, 164, '#7ee081', 1, 'c', false);
 }
 
 function render() {
   g.save();
   if (shake > 0.1) g.translate(Math.round(rnd(-shake, shake)), Math.round(rnd(-shake, shake)));
+  if (state === 'win' || state === 'lose') { drawEnd(state === 'win'); g.restore(); return; }
   drawScene(); drawCards(); drawHUD();
   g.restore();
   if (state === 'title') drawTitle();
