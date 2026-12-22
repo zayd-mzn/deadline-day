@@ -109,6 +109,84 @@ function snd(f, d = 0.08, type = 'square', v = 0.04, slide = 0, delay = 0) {
   o.start(t0); o.stop(t0 + d + 0.02);
 }
 
+/* ---------- music: chiptune generated live with Web Audio (no audio files) ---------- */
+const MIDI = n => 440 * Math.pow(2, (n - 69) / 12);
+// 8 bars in A minor: Am G F E (x2 feel), bass root + triad for the arpeggio
+const PROG = [
+  { r: 45, t: [57, 60, 64] }, { r: 41, t: [53, 57, 60] }, { r: 48, t: [55, 60, 64] }, { r: 43, t: [55, 59, 62] },
+  { r: 45, t: [57, 60, 64] }, { r: 43, t: [55, 59, 62] }, { r: 41, t: [53, 57, 60] }, { r: 40, t: [52, 56, 59] },
+];
+const LEADP = [
+  [76,0,0,76, 0,72,0,74, 76,0,0,81, 0,79,0,76],
+  [77,0,0,77, 0,72,0,74, 77,0,0,81, 0,79,0,77],
+  [79,0,0,79, 0,76,0,72, 74,0,76,0, 79,0,76,0],
+  [74,0,0,74, 0,71,0,67, 71,0,74,0, 79,0,74,71],
+  [81,0,0,81, 0,79,0,76, 77,0,76,0, 72,0,76,0],
+  [74,0,0,79, 0,74,0,71, 74,0,0,0, 71,0,67,0],
+  [77,0,0,77, 0,81,0,77, 76,0,72,0, 74,0,77,0],
+  [76,0,0,76, 0,80,0,83, 81,0,0,0, 80,0,76,0],
+];
+function pulseWave(c, d) {
+  c._pw = c._pw || {};
+  if (!c._pw[d]) {
+    const N = 32, re = new Float32Array(N), im = new Float32Array(N);
+    for (let n = 1; n < N; n++) { re[n] = Math.sin(2 * Math.PI * n * d) / (Math.PI * n); im[n] = (1 - Math.cos(2 * Math.PI * n * d)) / (Math.PI * n); }
+    c._pw[d] = c.createPeriodicWave(re, im);
+  }
+  return c._pw[d];
+}
+function noiseBuf(c) {
+  if (!c._nb) { const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; c._nb = b; }
+  return c._nb;
+}
+function tone(c, dest, wave, freq, t, dur, vol, slideTo) {
+  const o = c.createOscillator(), gn = c.createGain();
+  if (wave === 'tri') o.type = 'triangle'; else if (wave === 'sine') o.type = 'sine'; else o.setPeriodicWave(pulseWave(c, wave));
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(vol, t + 0.004); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(gn); gn.connect(dest); o.start(t); o.stop(t + dur + 0.02);
+}
+function hit(c, dest, t, dur, vol, hp) {
+  const sr = c.createBufferSource(), f = c.createBiquadFilter(), gn = c.createGain();
+  sr.buffer = noiseBuf(c); f.type = 'highpass'; f.frequency.value = hp;
+  gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  sr.connect(f); f.connect(gn); gn.connect(dest); sr.start(t, Math.random() * 0.5); sr.stop(t + dur + 0.02);
+}
+function musicStep(c, dest, t, step, inten, sd) {
+  const bar = Math.floor(step / 16) % 8, s = step % 16, ch = PROG[bar];
+  if (s % 2 === 0) tone(c, dest, 'tri', MIDI(ch.r + (s % 8 === 4 ? 12 : 0)), t, sd * 1.8, 0.16);
+  const ln = LEADP[bar][s]; if (ln) tone(c, dest, 0.25, MIDI(ln), t, sd * 1.9, 0.06);
+  if (inten >= 1) tone(c, dest, 0.125, MIDI(ch.t[s % 3] + 12), t, sd * 0.8, 0.03);
+  if (s % 4 === 0 && (inten >= 1 || s % 8 === 0)) tone(c, dest, 'sine', 150, t, 0.12, 0.2, 40);
+  if (s === 4 || s === 12) hit(c, dest, t, 0.1, 0.06, 1200);
+  if (s % 2 === 1 || inten >= 2) hit(c, dest, t, 0.035, 0.025, 6000);
+}
+const MUS = { on: false, step: 0, next: 0, timer: null, out: null };
+function musicStart() {
+  if (!ac || MUS.on) return;
+  MUS.out = ac.createGain(); MUS.out.gain.value = 0.8; MUS.out.connect(ac.destination);
+  MUS.on = true; MUS.step = 0; MUS.next = ac.currentTime + 0.1;
+  MUS.timer = setInterval(musicTick, 40);
+}
+function musicTick() {
+  if (!MUS.on) return;
+  const target = muted ? 0 : (clock < baitUntil ? 0.18 : 0.8);   // duck during the doomscroll
+  MUS.out.gain.setTargetAtTime(target, ac.currentTime, 0.05);
+  const inten = focus > 60 ? 0 : focus > 30 ? 1 : 2;               // busier as focus drops
+  const bpm = 124 + (1 - clamp(focus, 0, 100) / 100) * 26;          // and faster
+  while (MUS.next < ac.currentTime + 0.25) {
+    const sd = 60 / bpm / 4;
+    musicStep(ac, MUS.out, MUS.next, MUS.step, inten, sd);
+    MUS.next += sd; MUS.step++;
+  }
+}
+function musicStop() {
+  if (!MUS.on) return; MUS.on = false; clearInterval(MUS.timer);
+  const o = MUS.out; o.gain.setTargetAtTime(0, ac.currentTime, 0.08); setTimeout(() => o.disconnect(), 700);
+}
+document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
+
 /* ---------- content ---------- */
 const JUNK = [
   { a: 'INSTA', m: 'SOMEONE LIKED UR POST', c: '#d6249f' },
@@ -146,9 +224,9 @@ function reset() {
 }
 reset();
 
-function start() { reset(); state = 'play'; snd(440, .08, 'square', .05); snd(660, .1, 'square', .05, 0, .08); }
+function start() { reset(); state = 'play'; musicStart(); snd(440, .08, 'square', .05); snd(660, .1, 'square', .05, 0, .08); }
 function end(win, msg) {
-  state = win ? 'win' : 'lose'; endMsg = msg; lockUntil = clock + 0.8;
+  musicStop(); state = win ? 'win' : 'lose'; endMsg = msg; lockUntil = clock + 0.8;
   shake = win ? 0 : 3;   // one short jolt on losing, decays in ~0.3s
   if (win) [523, 659, 784, 1047].forEach((f, i) => snd(f, .16, 'square', .05, 0, i * .12));
   else [330, 262, 196].forEach((f, i) => snd(f, .22, 'sawtooth', .05, 0, i * .16));
@@ -430,7 +508,7 @@ function drawTitle() {
   }
   rect(16, 156, W - 32, 1, '#2a2c44');
   if (Math.floor(clock * 2) % 2 === 0) text('PRESS ENTER OR CLICK TO START', W / 2, 163, '#7ee081', 1, 'c');
-  text('M: MUTE', 4, 173, '#667', 1, 'l', false);
+  text('M: MUTE SOUND AND MUSIC', 4, 173, '#667', 1, 'l', false);
 }
 
 function drawEnd(win) {
@@ -490,7 +568,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // test hooks
-window.__game = { get state() { return state; }, start, get prog() { return prog; }, get focus() { return focus; }, get cards() { return cards; }, get stats() { return stats; }, get t() { return t; }, get shake() { return shake; } };
+window.__game = { get state() { return state; }, start, get prog() { return prog; }, get focus() { return focus; }, get cards() { return cards; }, get stats() { return stats; }, get t() { return t; }, get shake() { return shake; }, music: { musicStep, MUS } };
 })();
 </script>
 </body>
