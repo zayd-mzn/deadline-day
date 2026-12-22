@@ -311,7 +311,7 @@ function drawScene() {
   // character (bobs while typing)
   const f = focus;
   const bob = typing ? Math.floor(clock * 14) % 2 : 0;
-  { const pi = IMG[f > 60 ? 'player_good' : f > 30 ? 'player_ok' : 'player_bad']; if (pi && pi.naturalWidth) g.drawImage(pi, 96 - pi.naturalWidth, 119 - pi.naturalHeight + bob); }
+  { const pi = IMG[f > 60 ? 'player_good' : f > 30 ? 'player_ok' : 'player_bad']; if (pi && pi.naturalWidth) g.drawImage(pi, 4, 52 + bob); }
   // laptop sprite; essay lines are drawn inside its screen
   spr('laptop', 100, 58);
   const lens = [48, 36, 50];
